@@ -19,9 +19,12 @@ class InvalidTypeError extends Error {
 
 const oasExtensionPrefix = 'x-';
 
+const cloneJson = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+
 const handleDefinition = async <T>(
 	def: JSONSchema7Definition | JSONSchema6Definition | JSONSchema4,
-	schema: T
+	schema: T,
+	options?: Options
 ) => {
 	if (typeof def !== 'object') {
 		return def;
@@ -29,29 +32,25 @@ const handleDefinition = async <T>(
 
 	const type = def.type;
 	if (type) {
-		// Walk just the definitions types
-		const walker = new Walker<T>();
+		// Put the definition under a wrapper so its own nested definitions cannot
+		// shadow the root definitions needed to resolve sibling references.
+		// Both values are cloned because the reference parser may mutate them while
+		// dereferencing, even when the caller asked us to clone the input schema.
+		const sourceSchema = schema as unknown as JSONSchema;
+		const walker = new Walker<JSONSchema>();
 		await walker.loadSchema(
 			{
-				definitions: schema['definitions'] || [],
-				...def,
-				$schema: schema['$schema'],
-			} as any,
+				$schema: sourceSchema.$schema,
+				definitions: cloneJson(sourceSchema.definitions || {}),
+				allOf: [cloneJson(def)],
+			} as JSONSchema,
 			{
-				dereference: true,
+				...options,
 				cloneSchema: true,
-				dereferenceOptions: {
-					dereference: {
-						circular: 'ignore',
-					},
-				},
 			}
 		);
 		await walker.walk(convertSchema, walker.vocabularies.DRAFT_07);
-		if ('definitions' in walker.rootSchema) {
-			delete (<any>walker.rootSchema).definitions;
-		}
-		return walker.rootSchema;
+		return walker.rootSchema.allOf?.[0] as JSONSchema7Definition;
 	} else if (Array.isArray(def)) {
 		// if it's an array, we might want to reconstruct the type;
 		const typeArr = def;
@@ -82,7 +81,11 @@ const convert = async <T = JSONSchema>(
 	if (convertDefs && rootSchema?.definitions) {
 		for (const defName in rootSchema.definitions) {
 			const def = rootSchema.definitions[defName];
-			rootSchema.definitions[defName] = await handleDefinition(def, schema);
+			rootSchema.definitions[defName] = await handleDefinition(
+				def,
+				schema,
+				options
+			);
 		}
 	}
 	return rootSchema as OpenAPIV3.Document;

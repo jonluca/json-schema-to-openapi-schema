@@ -11,8 +11,7 @@ exports[`throws an error when dereferecing fails 1`] = `
           "type": "string",
         },
         "name": {
-          "pattern": "^[A-Z_]+[A-Z0-9_]*$",
-          "type": "string",
+          "$ref": "#/definitions/envVarName",
         },
         "required": {
           "default": true,

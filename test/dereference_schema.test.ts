@@ -1,4 +1,5 @@
 import convert from '../src';
+import $RefParser from '@apidevtools/json-schema-ref-parser';
 import { join } from 'path';
 import nock from 'nock';
 import * as path from 'path';
@@ -30,6 +31,62 @@ it('not dereferencing schema by default', async ({ expect }) => {
 	};
 
 	expect(result).toEqual(expected);
+});
+
+it('preserves nested definitions referenced from the root schema', async ({
+	expect,
+}) => {
+	const schema = {
+		$schema: 'http://json-schema.org/draft-07/schema#',
+		type: 'object',
+		properties: {
+			value: {
+				$ref: '#/definitions/Container/definitions/Inner',
+			},
+		},
+		definitions: {
+			Container: {
+				type: 'object',
+				definitions: {
+					Inner: { type: 'string' },
+				},
+			},
+		},
+	};
+
+	const result = await convert(schema);
+
+	expect(result.definitions?.Container).toEqual(schema.definitions.Container);
+	const dereferenced = await new $RefParser().dereference(result as any);
+	expect(dereferenced.properties?.value).toEqual({ type: 'string' });
+});
+
+it('does not let nested definitions shadow root definitions', async ({
+	expect,
+}) => {
+	const schema = {
+		$schema: 'http://json-schema.org/draft-07/schema#',
+		definitions: {
+			Container: {
+				type: 'object',
+				properties: {
+					value: { $ref: '#/definitions/Sibling' },
+				},
+				definitions: {
+					Local: { type: 'number' },
+				},
+			},
+			Sibling: { type: 'string' },
+		},
+	};
+
+	const result = await convert(schema);
+
+	expect(result.definitions?.Container).toEqual(schema.definitions.Container);
+	const dereferenced = await new $RefParser().dereference(result as any);
+	expect((dereferenced.definitions?.Container as any).properties.value).toEqual(
+		{ type: 'string' }
+	);
 });
 
 it('dereferencing schema with deference option', async ({ expect }) => {
