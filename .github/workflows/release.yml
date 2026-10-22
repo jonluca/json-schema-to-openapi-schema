@@ -22,6 +22,8 @@ jobs:
       - run: yarn install --frozen-lockfile
       - run: yarn build
       - run: yarn test
-      - run: npx semantic-release@25 --branches main
+      # The npm package is published from its canonical OpenAPI Contrib repository.
+      - if: github.repository == 'openapi-contrib/json-schema-to-openapi-schema'
+        run: npx semantic-release@25 --branches main
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
