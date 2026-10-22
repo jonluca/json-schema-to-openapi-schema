@@ -68,11 +68,11 @@ const handleDefinition = async <T>(
 	return def;
 };
 
-const convert = async <T = JSONSchema>(
+const convert = async <T extends JSONSchema = JSONSchema>(
 	schema: T,
 	options?: Options
 ): Promise<OpenAPIV3.Document> => {
-	const walker = new Walker<T>();
+	const walker = new Walker<JSONSchema>();
 	const convertDefs = options?.convertUnreferencedDefinitions ?? true;
 	await walker.loadSchema(schema, options);
 	await walker.walk(convertSchema, walker.vocabularies.DRAFT_07);
@@ -303,11 +303,11 @@ function rewriteIfThenElse(schema: SchemaType) {
 function rewriteExclusiveMinMax(schema: SchemaType) {
 	if (typeof schema.exclusiveMaximum === 'number') {
 		schema.maximum = schema.exclusiveMaximum;
-		schema.exclusiveMaximum = true;
+		(schema as JSONSchema4).exclusiveMaximum = true;
 	}
 	if (typeof schema.exclusiveMinimum === 'number') {
 		schema.minimum = schema.exclusiveMinimum;
-		schema.exclusiveMinimum = true;
+		(schema as JSONSchema4).exclusiveMinimum = true;
 	}
 	return schema;
 }
